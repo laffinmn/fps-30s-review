@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f12">
+<title>30秒レビュー</title>
+<style>
+/* ============================================================
+   カラートークン（ガンメタル基調 / 減点=シグナルオレンジ, 好調=淡いシアン）
+   ============================================================ */
+:root{
+  --bg:#0d0f12;
+  --panel:#16191e;
+  --panel-2:#1c2027;
+  --line:#272d36;
+  --text:#dfe4ea;
+  --muted:#78828f;
+  --hit:#d8632f;     /* 減点・デス */
+  --ok:#7fd4d8;      /* 好スコア */
+  --font-ui:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","BIZ UDPGothic",sans-serif;
+  --font-num:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",monospace;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-ui);
+  font-size:16px;
+  line-height:1.5;
+  padding:0 14px calc(28px + env(safe-area-inset-bottom));
+  max-width:520px;
+  margin:0 auto;
+  overscroll-behavior-y:contain;
+}
+
+/* ---------- ヘッダー：今日の平均 ---------- */
+.hud{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  padding:calc(12px + env(safe-area-inset-top)) 2px 12px;
+  border-bottom:1px solid var(--line);
+  margin-bottom:18px;
+}
+.hud-title{
+  font-size:12px;
+  letter-spacing:.18em;
+  color:var(--muted);
+  font-family:var(--font-num);
+}
+.hud-avg{
+  font-family:var(--font-num);
+  font-variant-numeric:tabular-nums;
+  font-size:15px;
+  color:var(--muted);
+}
+.hud-avg b{
+  font-size:26px;
+  font-weight:600;
+  color:var(--text);
+  margin-right:2px;
+}
+
+/* ---------- 質問ブロック ---------- */
+.q{margin-bottom:16px;}
+.q-label{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  font-size:13px;
+  color:var(--muted);
+  margin-bottom:7px;
+  padding-left:2px;
+}
+.q-hint{font-family:var(--font-num);font-size:11px;letter-spacing:.08em;}
+
+.row{display:grid;gap:7px;}
+.row-2{grid-template-columns:repeat(2,1fr);}
+.row-6{grid-template-columns:repeat(6,1fr);}
+.row-5{grid-template-columns:repeat(5,1fr);}
+
+.opt{
+  appearance:none;
+  border:1px solid var(--line);
+  background:var(--panel);
+  color:var(--muted);
+  height:58px;
+  border-radius:4px;
+  font-family:var(--font-num);
+  font-size:19px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  cursor:pointer;
+  transition:background .12s ease,border-color .12s ease,color .12s ease;
+}
+.opt:active{transform:translateY(1px);}
+.opt[aria-pressed="true"]{
+  background:var(--panel-2);
+  color:var(--text);
+  border-color:#495564;
+}
+.opt.neg[aria-pressed="true"]{border-color:var(--hit);color:#f0a883;}
+.opt.pos[aria-pressed="true"]{border-color:var(--ok);color:var(--ok);}
+.opt:focus-visible{outline:2px solid var(--ok);outline-offset:2px;}
+
+/* ---------- 保存 ---------- */
+.save{
+  width:100%;
+  height:64px;
+  margin-top:20px;
+  border:none;
+  border-radius:4px;
+  background:var(--ok);
+  color:#08141a;
+  font-family:var(--font-num);
+  font-size:17px;
+  font-weight:700;
+  letter-spacing:.14em;
+  cursor:pointer;
+}
+.save:active{opacity:.8;}
+.save:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+
+/* ---------- スコア表示（シグネチャ） ---------- */
+.score{
+  margin-top:18px;
+  border:1px solid var(--line);
+  border-radius:4px;
+  background:var(--panel);
+  padding:14px 16px 12px;
+}
+.score[hidden]{display:none;}
+.score-top{display:flex;align-items:baseline;gap:10px;}
+.score-cap{
+  font-family:var(--font-num);
+  font-size:11px;
+  letter-spacing:.2em;
+  color:var(--muted);
+}
+.score-val{
+  margin-left:auto;
+  font-family:var(--font-num);
+  font-variant-numeric:tabular-nums;
+  font-size:44px;
+  font-weight:700;
+  line-height:1;
+}
+.score-max{font-size:13px;color:var(--muted);font-family:var(--font-num);}
+.bd{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 10px;
+  margin-top:12px;
+  padding-top:11px;
+  border-top:1px solid var(--line);
+  font-family:var(--font-num);
+  font-size:12px;
+  color:var(--muted);
+}
+.bd .minus{color:var(--hit);}
+.bd .plus{color:var(--ok);}
+
+/* ---------- 履歴 ---------- */
+.sec-label{
+  font-family:var(--font-num);
+  font-size:11px;
+  letter-spacing:.2em;
+  color:var(--muted);
+  margin:26px 2px 9px;
+  padding-bottom:7px;
+  border-bottom:1px solid var(--line);
+}
+.log{list-style:none;margin:0;padding:0;}
+.log li{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:9px 2px;
+  border-bottom:1px solid #1d222a;
+  font-family:var(--font-num);
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+.log .time{color:var(--muted);width:66px;flex:none;font-size:12px;}
+.log .tags{color:var(--muted);flex:1;font-size:12px;letter-spacing:.02em;}
+.log .tags .d{color:var(--hit);}
+.log .n{width:34px;text-align:right;font-weight:600;}
+.bar{width:56px;height:3px;background:#22272f;flex:none;border-radius:2px;overflow:hidden;}
+.bar i{display:block;height:100%;background:var(--muted);}
+.empty{color:var(--muted);font-size:13px;padding:14px 2px;line-height:1.7;}
+
+/* ---------- 全削除 ---------- */
+.wipe{
+  width:100%;
+  height:48px;
+  margin-top:26px;
+  background:transparent;
+  border:1px solid #2f2119;
+  border-radius:4px;
+  color:#7a4a34;
+  font-family:var(--font-num);
+  font-size:13px;
+  letter-spacing:.1em;
+  cursor:pointer;
+}
+.wipe.armed{border-color:var(--hit);color:var(--hit);background:#1a1210;}
+
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important;}
+}
+</style>
+</head>
+<body>
+
+<header class="hud">
+  <span class="hud-title">30秒レビュー</span>
+  <span class="hud-avg"><b id="avg">--</b>/100 <span id="avgCount" style="font-size:12px"></span></span>
+</header>
+
+<main>
+  <!-- Q1 ファーストデス -->
+  <div class="q">
+    <div class="q-label"><span>ファーストデスした？</span></div>
+    <div class="row row-2" id="qDeath">
+      <button class="opt" data-v="0" aria-pressed="true">NO</button>
+      <button class="opt neg" data-v="1" aria-pressed="false">YES</button>
+    </div>
+  </div>
+
+  <!-- Q2 明確なミス -->
+  <div class="q">
+    <div class="q-label"><span>明確なミスの回数</span><span class="q-hint">0 - 5</span></div>
+    <div class="row row-6" id="qMiss">
+      <button class="opt" data-v="0" aria-pressed="true">0</button>
+      <button class="opt neg" data-v="1" aria-pressed="false">1</button>
+      <button class="opt neg" data-v="2" aria-pressed="false">2</button>
+      <button class="opt neg" data-v="3" aria-pressed="false">3</button>
+      <button class="opt neg" data-v="4" aria-pressed="false">4</button>
+      <button class="opt neg" data-v="5" aria-pressed="false">5</button>
+    </div>
+  </div>
+
+  <!-- Q3 自己評価 -->
+  <div class="q">
+    <div class="q-label"><span>自己評価</span><span class="q-hint">1 - 5</span></div>
+    <div class="row row-5" id="qSelf">
+      <button class="opt" data-v="1" aria-pressed="false">1</button>
+      <button class="opt" data-v="2" aria-pressed="false">2</button>
+      <button class="opt" data-v="3" aria-pressed="true">3</button>
+      <button class="opt pos" data-v="4" aria-pressed="false">4</button>
+      <button class="opt pos" data-v="5" aria-pressed="false">5</button>
+    </div>
+  </div>
+
+  <button class="save" id="save">この試合を保存</button>
+
+  <!-- スコア結果 -->
+  <section class="score" id="scorePanel" hidden>
+    <div class="score-top">
+      <span class="score-cap">SCORE</span>
+      <span class="score-val" id="scoreVal">0</span><span class="score-max">/100</span>
+    </div>
+    <div class="bd" id="breakdown"></div>
+  </section>
+
+  <!-- 履歴 -->
+  <div class="sec-label">直近10試合</div>
+  <ul class="log" id="log"></ul>
+  <div class="empty" id="empty">まだ記録がありません。<br>初期値は「NO / 0 / 3」なので、変わった項目だけ押して保存してください。</div>
+
+  <button class="wipe" id="wipe">記録を全削除</button>
+</main>
+
+<script>
+'use strict';
+
+/* ============================================================
+   保存領域（localStorage が使えない環境ではメモリに退避）
+   ============================================================ */
+var KEY = 'fps30_v1';
+var memory = null;          // localStorage 不可時のフォールバック
+var storageOK = true;
+
+function load(){
+  if(memory) return memory;
+  try{
+    var raw = localStorage.getItem(KEY);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){
+    storageOK = false;
+    memory = [];
+    return memory;
+  }
+}
+
+function save(list){
+  if(!storageOK){ memory = list; return; }
+  try{
+    localStorage.setItem(KEY, JSON.stringify(list));
+  }catch(e){
+    storageOK = false;
+    memory = list;
+  }
+}
+
+/* ============================================================
+   入力状態
+   ============================================================ */
+var state = { death:0, miss:0, self:3 };
+
+function bindGroup(id, key){
+  var group = document.getElementById(id);
+  group.addEventListener('click', function(ev){
+    var btn = ev.target.closest('.opt');
+    if(!btn) return;
+    var kids = group.querySelectorAll('.opt');
+    for(var i=0;i<kids.length;i++){
+      kids[i].setAttribute('aria-pressed', kids[i] === btn ? 'true' : 'false');
+    }
+    state[key] = parseInt(btn.dataset.v, 10);
+  });
+}
+bindGroup('qDeath','death');
+bindGroup('qMiss','miss');
+bindGroup('qSelf','self');
+
+/* ============================================================
+   スコア計算：基準100 / ファーストデス -20 / ミス -10 each / 自己評価 ±(n-3)*5
+   ============================================================ */
+function calcScore(r){
+  var s = 100 - (r.death ? 20 : 0) - (r.miss * 10) + ((r.self - 3) * 5);
+  return Math.max(0, Math.min(100, s));
+}
+
+function scoreColor(n){
+  if(n >= 80) return 'var(--ok)';
+  if(n < 50)  return 'var(--hit)';
+  return 'var(--text)';
+}
+
+/* ============================================================
+   表示
+   ============================================================ */
+function pad(n){ return (n < 10 ? '0' : '') + n; }
+
+function dayKey(d){
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+}
+
+function renderScore(r){
+  var panel = document.getElementById('scorePanel');
+  var val = document.getElementById('scoreVal');
+  val.textContent = r.score;
+  val.style.color = scoreColor(r.score);
+
+  var parts = ['<span>基準 100</span>'];
+  if(r.death) parts.push('<span class="minus">ファーストデス -20</span>');
+  if(r.miss)  parts.push('<span class="minus">ミス' + r.miss + '回 -' + (r.miss*10) + '</span>');
+  var adj = (r.self - 3) * 5;
+  if(adj > 0) parts.push('<span class="plus">自己評価 +' + adj + '</span>');
+  if(adj < 0) parts.push('<span class="minus">自己評価 ' + adj + '</span>');
+  if(parts.length === 1) parts.push('<span class="plus">減点なし</span>');
+
+  document.getElementById('breakdown').innerHTML = parts.join('');
+  panel.hidden = false;
+}
+
+function render(){
+  var list = load();
+
+  // 今日の平均
+  var today = dayKey(new Date());
+  var todays = list.filter(function(r){ return dayKey(new Date(r.t)) === today; });
+  var avgEl = document.getElementById('avg');
+  var cntEl = document.getElementById('avgCount');
+  if(todays.length){
+    var sum = todays.reduce(function(a,r){ return a + r.score; }, 0);
+    var avg = Math.round(sum / todays.length);
+    avgEl.textContent = avg;
+    avgEl.style.color = scoreColor(avg);
+    cntEl.textContent = '本日 ' + todays.length + '試合';
+  }else{
+    avgEl.textContent = '--';
+    avgEl.style.color = 'var(--muted)';
+    cntEl.textContent = '本日 0試合';
+  }
+
+  // 直近10試合（新しい順）
+  var recent = list.slice(-10).reverse();
+  var log = document.getElementById('log');
+  var empty = document.getElementById('empty');
+  log.innerHTML = '';
+  empty.hidden = recent.length > 0;
+
+  recent.forEach(function(r){
+    var d = new Date(r.t);
+    var tags = [];
+    if(r.death) tags.push('<span class="d">FD</span>');
+    tags.push('ミス' + r.miss);
+    tags.push('自己' + r.self);
+
+    var li = document.createElement('li');
+    li.innerHTML =
+      '<span class="time">' + pad(d.getMonth()+1) + '/' + pad(d.getDate()) + ' ' +
+        pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</span>' +
+      '<span class="tags">' + tags.join(' · ') + '</span>' +
+      '<span class="bar"><i style="width:' + r.score + '%;background:' + scoreColor(r.score) + '"></i></span>' +
+      '<span class="n" style="color:' + scoreColor(r.score) + '">' + r.score + '</span>';
+    log.appendChild(li);
+  });
+}
+
+/* ============================================================
+   保存ボタン
+   ============================================================ */
+document.getElementById('save').addEventListener('click', function(){
+  var rec = {
+    t: new Date().toISOString(),
+    death: state.death,
+    miss: state.miss,
+    self: state.self,
+    score: 0
+  };
+  rec.score = calcScore(rec);
+
+  var list = load();
+  list.push(rec);
+  save(list);
+
+  renderScore(rec);
+  render();
+  document.getElementById('scorePanel').scrollIntoView({ block:'nearest', behavior:'smooth' });
+});
+
+/* ============================================================
+   全削除（2段階タップ：確認ダイアログを使わない）
+   ============================================================ */
+var wipeBtn = document.getElementById('wipe');
+var armed = false;
+var armTimer = null;
+
+wipeBtn.addEventListener('click', function(){
+  if(!armed){
+    armed = true;
+    wipeBtn.classList.add('armed');
+    wipeBtn.textContent = 'もう一度押すと全削除';
+    armTimer = setTimeout(disarm, 4000);
+    return;
+  }
+  clearTimeout(armTimer);
+  save([]);
+  memory = storageOK ? null : [];
+  document.getElementById('scorePanel').hidden = true;
+  disarm();
+  render();
+});
+
+function disarm(){
+  armed = false;
+  wipeBtn.classList.remove('armed');
+  wipeBtn.textContent = '記録を全削除';
+}
+
+render();
+</script>
+</body>
+</html>
